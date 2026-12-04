@@ -18,7 +18,10 @@ def main():
     car.schedule_service("Tire rotation", 8000, 2500)
     truck.schedule_service("Brake inspection", 20000, 20000)
 
-    car.drive(500)
+    try:
+        car.drive(500)
+    except ValueError as error:
+        print("Could not record the trip:", error)
 
     fleet.show_overdue_services()
     try:

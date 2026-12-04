@@ -21,8 +21,12 @@ def main():
     car.drive(500)
 
     fleet.show_overdue_services()
-    fleet.export_csv("fleet_status.csv")
-    print("Fleet status exported to fleet_status.csv.")
+    try:
+        fleet.export_csv("fleet_status.csv")
+    except OSError as error:
+        print("Could not export fleet status:", error)
+    else:
+        print("Fleet status exported to fleet_status.csv.")
 
 
 if __name__ == "__main__":

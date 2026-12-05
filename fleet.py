@@ -12,27 +12,24 @@ class Fleet:
 
         self.vehicles.append(vehicle)
 
-    def show_overdue_services(self):
-        found_overdue = False
+    def get_overdue_services(self):
+        # Returns a list of (km_overdue, vehicle_id, service_name) tuples,
+        # most overdue first.
+        overdue = []
 
         for vehicle in self.vehicles:
             for name in vehicle.services:
                 if vehicle.service_status(name) == "Overdue":
                     km_overdue = vehicle.mileage - vehicle.next_due_km(name)
-                    print(
-                        vehicle.vehicle_id + ": " + name,
-                        "is", km_overdue, "km overdue."
-                    )
-                    found_overdue = True
+                    overdue.append((km_overdue, vehicle.vehicle_id, name))
 
-        if not found_overdue:
-            print("No overdue services.")
+        return sorted(overdue, reverse=True)
 
     def export_csv(self, filename):
         with open(filename, "w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow([
-                "Vehicle ID", "Type", "Model", "Mileage (km)",
+                "Vehicle ID", "Type", "Model", "Details", "Mileage (km)",
                 "Service", "Interval (km)", "Last Service (km)",
                 "Next Due (km)", "Status"
             ])
@@ -42,6 +39,7 @@ class Fleet:
                     vehicle.vehicle_id,
                     vehicle.get_type(),
                     vehicle.model,
+                    vehicle.get_details(),
                     vehicle.mileage
                 ]
 

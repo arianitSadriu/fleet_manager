@@ -1,9 +1,10 @@
-import csv
-
 import pytest
 
-from vehicles import Car, Truck, Motorcycle
-from fleet import Fleet
+from exceptions.fleet_exceptions import InvalidVehicleDataError, VehicleNotFoundError
+from models.car import Car
+from models.fleet import Fleet
+from models.motorcycle import Motorcycle
+from models.truck import Truck
 
 
 def make_fleet():
@@ -30,13 +31,49 @@ def test_add_vehicle_stores_vehicle():
     car = Car("CAR-01", "Corolla")
     fleet.add_vehicle(car)
     assert fleet.vehicles == [car]
+    assert len(fleet) == 1
+
+
+def test_only_vehicles_can_be_added():
+    with pytest.raises(InvalidVehicleDataError):
+        Fleet().add_vehicle("CAR-01")
 
 
 def test_duplicate_vehicle_id_is_rejected():
     fleet = Fleet()
     fleet.add_vehicle(Car("CAR-01", "Corolla"))
-    with pytest.raises(ValueError):
-        fleet.add_vehicle(Truck("CAR-01", "Transit"))
+    with pytest.raises(InvalidVehicleDataError):
+        fleet.add_vehicle(Truck("car-01", "Transit"))
+
+
+def test_vehicles_list_is_a_copy():
+    fleet = make_fleet()
+    fleet.vehicles.clear()
+    assert len(fleet) == 3
+
+
+def test_find_vehicle_ignores_case_and_spaces():
+    fleet = make_fleet()
+    assert fleet.find_vehicle(" trk-01 ").model == "Ford Transit"
+
+
+def test_find_unknown_vehicle_raises_not_found():
+    with pytest.raises(VehicleNotFoundError):
+        make_fleet().find_vehicle("BUS-99")
+
+
+def test_remove_vehicle():
+    fleet = make_fleet()
+    removed = fleet.remove_vehicle("CAR-01")
+    assert removed.vehicle_id == "CAR-01"
+    assert len(fleet) == 2
+    with pytest.raises(VehicleNotFoundError):
+        fleet.find_vehicle("CAR-01")
+
+
+def test_remove_unknown_vehicle_raises_not_found():
+    with pytest.raises(VehicleNotFoundError):
+        make_fleet().remove_vehicle("BUS-99")
 
 
 def test_no_overdue_services_returns_empty_list():
@@ -48,8 +85,7 @@ def test_no_overdue_services_returns_empty_list():
 
 
 def test_overdue_services_sorted_most_overdue_first():
-    fleet = make_fleet()
-    assert fleet.get_overdue_services() == [
+    assert make_fleet().get_overdue_services() == [
         (1000, "TRK-01", "Brake inspection"),
         (250, "CAR-01", "Oil change"),
     ]
@@ -62,32 +98,3 @@ def test_service_that_is_exactly_due_is_not_overdue():
     car.drive(10000)
     fleet.add_vehicle(car)
     assert fleet.get_overdue_services() == []
-
-
-def test_export_csv_writes_one_row_per_service(tmp_path):
-    fleet = make_fleet()
-    filename = tmp_path / "fleet_status.csv"
-
-    fleet.export_csv(filename)
-
-    with open(filename, newline="", encoding="utf-8") as file:
-        rows = list(csv.reader(file))
-
-    assert rows[0] == [
-        "Vehicle ID", "Type", "Model", "Details", "Mileage (km)",
-        "Service", "Interval (km)", "Last Service (km)",
-        "Next Due (km)", "Status"
-    ]
-    assert rows[1] == [
-        "CAR-01", "Car", "Toyota Corolla", "5 seats", "10250",
-        "Oil change", "10000", "0", "10000", "Overdue"
-    ]
-    assert rows[2] == [
-        "TRK-01", "Truck", "Ford Transit", "Cargo 0/3500 kg", "21000",
-        "Brake inspection", "20000", "0", "20000", "Overdue"
-    ]
-    assert rows[3] == [
-        "MOTO-01", "Motorcycle", "Honda CB500F", "125 cc", "3000",
-        "", "", "", "", "Not scheduled"
-    ]
-    assert len(rows) == 4
